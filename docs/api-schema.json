@@ -1,0 +1,598 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Hackathon-Template API Schema",
+  "baseUrl": "/api",
+  "endpoints": {
+    "listCourses": {
+      "method": "GET",
+      "path": "/courses",
+      "description": "List courses with optional filters",
+      "queryParams": {
+        "type": {
+          "type": "string",
+          "enum": ["BOOTCAMP", "RECORDED_COURSE", "SELF_PACED"],
+          "description": "Filter by course type"
+        },
+        "language": {
+          "type": "string",
+          "description": "Filter by language (e.g. 'en', 'ar')"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"],
+          "default": "PUBLISHED",
+          "description": "Filter by course status"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Include enrollment status for this user"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/CourseListResponse"
+      }
+    },
+    "listModules": {
+      "method": "GET",
+      "path": "/courses/{course_id}/modules",
+      "description": "List modules in a course (supports adaptive ordering if userId provided)",
+      "pathParams": {
+        "course_id": {
+          "type": "string",
+          "description": "Course UUID"
+        }
+      },
+      "queryParams": {
+        "userId": {
+          "type": "string",
+          "description": "Include adaptive order for this user"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/ModuleListResponse"
+      }
+    },
+    "listLessons": {
+      "method": "GET",
+      "path": "/courses/{course_id}/modules/{module_id}/lessons",
+      "description": "List lessons in a module",
+      "pathParams": {
+        "course_id": {
+          "type": "string",
+          "description": "Course UUID"
+        },
+        "module_id": {
+          "type": "string",
+          "description": "Module UUID"
+        }
+      },
+      "queryParams": {
+        "userId": {
+          "type": "string",
+          "description": "Include progress status for this user"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/LessonListResponse"
+      }
+    },
+    "tutorChat": {
+      "method": "POST",
+      "path": "/tutor/chat",
+      "description": "Send a message to the AI tutor with optional chat history and context",
+      "requestBody": {
+        "$ref": "#/definitions/TutorRequest"
+      },
+      "response": {
+        "$ref": "#/definitions/TutorResponse"
+      }
+    },
+    "generateQuiz": {
+      "method": "POST",
+      "path": "/content/generate-quiz",
+      "description": "Generate a quiz from module content (all lessons in the module)",
+      "queryParams": {
+        "moduleId": {
+          "type": "string",
+          "description": "Module UUID — quiz is generated from all lessons in this module"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/QuizGenerationResponse"
+      }
+    },
+    "generateFlashcards": {
+      "method": "POST",
+      "path": "/content/generate-flashcards",
+      "description": "Generate flashcards from a single lesson's content",
+      "queryParams": {
+        "lessonId": {
+          "type": "string",
+          "description": "Lesson UUID"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/FlashcardGenerationResponse"
+      }
+    },
+    "generateExercises": {
+      "method": "POST",
+      "path": "/content/generate-exercises",
+      "description": "Generate coding/practice exercises from a single lesson's content",
+      "queryParams": {
+        "lessonId": {
+          "type": "string",
+          "description": "Lesson UUID"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/ExerciseGenerationResponse"
+      }
+    },
+    "getInstructorAnalytics": {
+      "method": "GET",
+      "path": "/analytics/instructor",
+      "description": "Retrieve instructor dashboard data: per-student progress, class averages, at-risk count, and recent insights for a specific course",
+      "queryParams": {
+        "courseId": {
+          "type": "string",
+          "description": "Course UUID"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/InstructorAnalyticsResponse"
+      }
+    },
+    "generateInsights": {
+      "method": "POST",
+      "path": "/insights/generate",
+      "description": "Generate AI-powered class insights for a course. Analyzes student performance data and stores insights in the instructor_insight table.",
+      "requestBody": {
+        "$ref": "#/definitions/InsightGenerateRequest"
+      },
+      "response": {
+        "$ref": "#/definitions/InsightGenerateResponse"
+      }
+    },
+    "matchStudyGroups": {
+      "method": "POST",
+      "path": "/groups/match",
+      "description": "AI-powered peer matching: analyze enrolled students and form complementary study groups. Idempotent — replaces existing groups for the course.",
+      "requestBody": {
+        "$ref": "#/definitions/GroupMatchRequest"
+      },
+      "response": {
+        "$ref": "#/definitions/GroupMatchResponse"
+      }
+    },
+    "listStudyGroups": {
+      "method": "GET",
+      "path": "/groups/{courseId}",
+      "description": "List existing study groups for a course",
+      "pathParams": {
+        "courseId": {
+          "type": "string",
+          "description": "Course UUID"
+        }
+      },
+      "response": {
+        "$ref": "#/definitions/GroupListResponse"
+      }
+    },
+    "translateContent": {
+      "method": "POST",
+      "path": "/i18n/translate",
+      "description": "Translate educational content from English to Urdu or Arabic using Groq LLM. Results are cached in-memory (500-entry LRU).",
+      "requestBody": {
+        "$ref": "#/definitions/TranslateRequest"
+      },
+      "response": {
+        "$ref": "#/definitions/TranslateResponse"
+      }
+    },
+    "getAdminMetrics": {
+      "method": "GET",
+      "path": "/admin/metrics",
+      "description": "Platform-wide metrics: combines stored platform_metric rows with real-time computed aggregates (total enrollments, completions, active users, courses)",
+      "response": {
+        "$ref": "#/definitions/AdminMetricsResponse"
+      }
+    },
+    "generateOutcomeNarrative": {
+      "method": "POST",
+      "path": "/admin/outcome-narrative",
+      "description": "Generate an AI-powered platform outcome narrative summarizing enrollments, completions, active users, and recommendations",
+      "response": {
+        "$ref": "#/definitions/OutcomeNarrativeResponse"
+      }
+    }
+  },
+  "definitions": {
+    "CourseTypeEnum": {
+      "type": "string",
+      "enum": ["BOOTCAMP", "RECORDED_COURSE", "SELF_PACED"]
+    },
+    "CourseStatusEnum": {
+      "type": "string",
+      "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"]
+    },
+    "EnrollmentStatusEnum": {
+      "type": "string",
+      "enum": ["ACTIVE", "COMPLETED", "DROPPED", "PAUSED"]
+    },
+    "ContentTypeEnum": {
+      "type": "string",
+      "enum": ["VIDEO", "TEXT", "INTERACTIVE", "QUIZ"]
+    },
+    "InstructorBrief": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "CourseResponse": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "$ref": "#/definitions/CourseTypeEnum" },
+        "status": { "$ref": "#/definitions/CourseStatusEnum" },
+        "price": { "type": "number" },
+        "duration": { "type": ["string", "null"] },
+        "language": { "type": "string" },
+        "thumbnailUrl": { "type": ["string", "null"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "instructor": { "$ref": "#/definitions/InstructorBrief" },
+        "moduleCount": { "type": "integer" },
+        "enrollmentStatus": { "oneOf": [{ "$ref": "#/definitions/EnrollmentStatusEnum" }, { "type": "null" }] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "slug", "description", "type", "status", "price", "language", "tags", "moduleCount", "createdAt"]
+    },
+    "CourseListResponse": {
+      "type": "object",
+      "properties": {
+        "courses": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/CourseResponse" }
+        },
+        "total": { "type": "integer" }
+      },
+      "required": ["courses", "total"]
+    },
+    "ModuleResponse": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": ["string", "null"] },
+        "order": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "lessonCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "title", "order", "estimatedMinutes", "lessonCount", "createdAt"]
+    },
+    "ModuleWithAdaptiveResponse": {
+      "allOf": [
+        { "$ref": "#/definitions/ModuleResponse" },
+        {
+          "type": "object",
+          "properties": {
+            "adaptiveOrder": { "type": ["integer", "null"] },
+            "isAdapted": { "type": "boolean" }
+          },
+          "required": ["adaptiveOrder", "isAdapted"]
+        }
+      ]
+    },
+    "ModuleListResponse": {
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "modules": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ModuleWithAdaptiveResponse" }
+        },
+        "isAdaptiveOrder": { "type": "boolean" }
+      },
+      "required": ["courseId", "modules", "isAdaptiveOrder"]
+    },
+    "LessonResponse": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "title": { "type": "string" },
+        "contentType": { "$ref": "#/definitions/ContentTypeEnum" },
+        "contentUrl": { "type": ["string", "null"] },
+        "duration": { "type": "integer" },
+        "order": { "type": "integer" },
+        "progressStatus": { "type": ["string", "null"] }
+      },
+      "required": ["id", "moduleId", "title", "contentType", "duration", "order"]
+    },
+    "LessonListResponse": {
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "lessons": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/LessonResponse" }
+        }
+      },
+      "required": ["courseId", "moduleId", "lessons"]
+    },
+    "LastExchange": {
+      "type": "object",
+      "properties": {
+        "userMessage": { "type": "string" },
+        "assistantResponse": { "type": "string" }
+      },
+      "required": ["userMessage", "assistantResponse"]
+    },
+    "TutorRequest": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": ["string", "null"] },
+        "courseId": { "type": ["string", "null"] },
+        "lessonId": { "type": ["string", "null"] },
+        "message": { "type": "string" },
+        "lastExchange": { "$ref": "#/definitions/LastExchange" }
+      },
+      "required": ["message"]
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "lessonTitle": { "type": "string" },
+        "moduleTitle": { "type": "string" },
+        "content": { "type": "string" },
+        "distance": { "type": "number" }
+      },
+      "required": ["lessonTitle", "moduleTitle", "content", "distance"]
+    },
+    "TutorResponse": {
+      "type": "object",
+      "properties": {
+        "response": { "type": "string" },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/SourceRef" }
+        }
+      },
+      "required": ["response", "sources"]
+    },
+    "QuizQuestion": {
+      "type": "object",
+      "properties": {
+        "question": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 2
+        },
+        "correctIndex": { "type": "integer", "minimum": 0 },
+        "explanation": { "type": "string" }
+      },
+      "required": ["question", "options", "correctIndex", "explanation"]
+    },
+    "QuizGenerationResponse": {
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/QuizQuestion" }
+        }
+      },
+      "required": ["questions"]
+    },
+    "Flashcard": {
+      "type": "object",
+      "properties": {
+        "front": { "type": "string" },
+        "back": { "type": "string" }
+      },
+      "required": ["front", "back"]
+    },
+    "FlashcardGenerationResponse": {
+      "type": "object",
+      "properties": {
+        "flashcards": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Flashcard" }
+        }
+      },
+      "required": ["flashcards"]
+    },
+    "Exercise": {
+      "type": "object",
+      "properties": {
+        "problem": { "type": "string" },
+        "solution": { "type": "string" }
+      },
+      "required": ["problem", "solution"]
+    },
+    "ExerciseGenerationResponse": {
+      "type": "object",
+      "properties": {
+        "exercises": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Exercise" }
+        }
+      },
+      "required": ["exercises"]
+    },
+    "InsightGenerateRequest": {
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "instructorId": { "type": "string" }
+      },
+      "required": ["courseId", "instructorId"]
+    },
+    "InstructorInsightItem": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "instructorId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "insight": { "type": "string" },
+        "category": { "type": "string" },
+        "severity": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "instructorId", "courseId", "insight", "category", "severity", "isRead", "createdAt"]
+    },
+    "InsightGenerateResponse": {
+      "type": "object",
+      "properties": {
+        "insights": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/InstructorInsightItem" }
+        }
+      },
+      "required": ["insights"]
+    },
+    "StudentSummary": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "progressPercent": { "type": "number" },
+        "riskLevel": { "type": ["string", "null"] },
+        "lastActiveAt": { "type": ["string", "null"], "format": "date-time" },
+        "currentModule": { "type": ["string", "null"] }
+      },
+      "required": ["userId", "name", "email", "progressPercent"]
+    },
+    "InstructorAnalyticsResponse": {
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "totalStudents": { "type": "integer" },
+        "avgProgress": { "type": "number" },
+        "completionRate": { "type": "number" },
+        "atRiskCount": { "type": "integer" },
+        "students": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/StudentSummary" }
+        },
+        "insights": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/InstructorInsightItem" }
+        }
+      },
+      "required": ["courseId", "totalStudents", "avgProgress", "completionRate", "atRiskCount", "students", "insights"]
+    },
+    "GroupMatchRequest": {
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" }
+      },
+      "required": ["courseId"]
+    },
+    "MatchReasonResponse": {
+      "type": "object",
+      "properties": {
+        "strategy": { "type": "string" },
+        "complementarySkills": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "description": { "type": "string" }
+      },
+      "required": ["strategy", "complementarySkills", "description"]
+    },
+    "StudyGroupResponse": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courseId": { "type": "string" },
+        "name": { "type": "string" },
+        "studentIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "matchReason": { "$ref": "#/definitions/MatchReasonResponse" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "name", "studentIds", "createdAt"]
+    },
+    "GroupMatchResponse": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/StudyGroupResponse" }
+        }
+      },
+      "required": ["groups"]
+    },
+    "GroupListResponse": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/StudyGroupResponse" }
+        }
+      },
+      "required": ["groups"]
+    },
+    "TranslateRequest": {
+      "type": "object",
+      "properties": {
+        "content": { "type": "string" },
+        "targetLang": {
+          "type": "string",
+          "enum": ["ur", "ar"],
+          "description": "Target language code: 'ur' for Urdu, 'ar' for Arabic"
+        }
+      },
+      "required": ["content", "targetLang"]
+    },
+    "TranslateResponse": {
+      "type": "object",
+      "properties": {
+        "translatedContent": { "type": "string" }
+      },
+      "required": ["translatedContent"]
+    },
+    "PlatformMetricResponse": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "metric": { "type": "string" },
+        "value": { "type": "number" },
+        "period": { "type": "string" },
+        "recordedAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": ["id", "metric", "value", "period", "recordedAt"]
+    },
+    "AdminMetricsResponse": {
+      "type": "object",
+      "properties": {
+        "metrics": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/PlatformMetricResponse" }
+        }
+      },
+      "required": ["metrics"]
+    },
+    "OutcomeNarrativeResponse": {
+      "type": "object",
+      "properties": {
+        "narrative": { "type": "string" }
+      },
+      "required": ["narrative"]
+    }
+  }
+}

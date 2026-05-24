@@ -1,0 +1,51 @@
+# dependencies
+frontend/node_modules/
+frontend/.pnp
+frontend/.pnp.*
+
+# testing
+frontend/coverage
+
+# next.js
+frontend/.next/
+frontend/out/
+
+# production
+frontend/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# env files
+.env*.local
+backend/.env
+
+# typescript
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# python
+backend/__pycache__/
+backend/.venv/
+**/__pycache__/
+backend/*.egg-info
+backend/dist/
+backend/.pytest_cache/
+backend/.mypy_cache/
+
+# lockfile redundancy — keep both as requested
+# bun.lock lives in frontend/
+# pnpm-lock.yaml lives in frontend/
+
+# local tool data
+.firecrawl/
+
+# precomputed demo content cache
+backend/.content_cache/

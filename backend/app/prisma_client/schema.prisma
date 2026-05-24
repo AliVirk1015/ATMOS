@@ -1,0 +1,403 @@
+generator client_py {
+  provider             = "prisma-client-py"
+  output               = "../../backend/app/prisma_client"
+  recursive_type_depth = "-1"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String              @id
+  name             String
+  email            String              @unique
+  emailVerified    Boolean
+  image            String?
+  createdAt        DateTime
+  updatedAt        DateTime
+  accounts         Account[]
+  assessments      Assessment[]
+  badges           Badge[]
+  chatMessages     ChatMessage[]
+  coursesCreated   Course[]            @relation("CourseInstructor")
+  enrollments      Enrollment[]
+  insightsReceived InstructorInsight[]
+  learningPaths    LearningPath[]
+  notifications    Notification[]
+  progress         Progress[]
+  riskAssessments  RiskAssessment[]
+  sessions         Session[]
+  profile          UserProfile?
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verification")
+}
+
+model UserProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  role              Role     @default(STUDENT)
+  background        String?
+  onboarded         Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  goals             String[]
+  lastActiveAt      DateTime @default(now())
+  learningStyle     String?
+  level             Int      @default(1)
+  preferredLanguage String   @default("en")
+  streakDays        Int      @default(0)
+  xp                Int      @default(0)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profile")
+}
+
+model Badge {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String
+  name        String
+  description String?
+  icon        String?
+  xpReward    Int      @default(0)
+  earnedAt    DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("badge")
+}
+
+model Course {
+  id            String              @id @default(cuid())
+  title         String
+  slug          String              @unique
+  description   String
+  status        CourseStatus        @default(DRAFT)
+  price         Float               @default(0)
+  tags          String[]
+  instructorId  String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  duration      String?
+  language      String              @default("en")
+  thumbnailUrl  String?
+  type          CourseType          @default(BOOTCAMP)
+  chatMessages  ChatMessage[]
+  instructor    User                @relation("CourseInstructor", fields: [instructorId], references: [id])
+  enrollments   Enrollment[]
+  insights      InstructorInsight[]
+  learningPaths LearningPath[]
+  modules       Module[]
+  studyGroups   StudyGroup[]
+
+  @@map("course")
+}
+
+model Module {
+  id               String       @id @default(cuid())
+  title            String
+  description      String?
+  order            Int          @default(0)
+  courseId         String
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  estimatedMinutes Int          @default(0)
+  assessments      Assessment[]
+  lessons          Lesson[]
+  course           Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("module")
+}
+
+model Lesson {
+  id          String      @id @default(cuid())
+  title       String
+  content     String?
+  order       Int         @default(0)
+  moduleId    String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  contentType ContentType @default(TEXT)
+  contentUrl  String?
+  duration    Int         @default(0)
+  module      Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress    Progress[]
+  chunks      LessonChunk[]
+
+  @@map("lesson")
+}
+
+model LessonChunk {
+  id         String                       @id @default(cuid())
+  lessonId   String
+  lesson     Lesson                       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  content    String
+  chunkIndex Int
+  embedding  Unsupported("vector(768)")?
+  createdAt  DateTime                     @default(now())
+
+  @@index([lessonId, chunkIndex])
+  @@map("lesson_chunk")
+}
+
+model Enrollment {
+  id              String           @id @default(cuid())
+  userId          String
+  courseId        String
+  status          EnrollmentStatus @default(ACTIVE)
+  enrolledAt      DateTime         @default(now())
+  completedAt     DateTime?
+  updatedAt       DateTime         @updatedAt
+  currentModuleId String?
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@map("enrollment")
+}
+
+model Progress {
+  id               String         @id @default(cuid())
+  userId           String
+  lessonId         String
+  status           ProgressStatus @default(NOT_STARTED)
+  score            Float?
+  timeSpentSeconds Int            @default(0)
+  completedAt      DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  lesson           Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("progress")
+}
+
+model Assessment {
+  id         String         @id @default(cuid())
+  userId     String
+  moduleId   String
+  type       AssessmentType @default(ADAPTIVE_QUIZ)
+  questions  Json
+  responses  Json?
+  score      Float?
+  aiFeedback String?
+  createdAt  DateTime       @default(now())
+  module     Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("assessment")
+}
+
+model LearningPath {
+  id              String   @id @default(cuid())
+  userId          String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  courseId        String
+  generatedPath   Json?
+  moduleOrder     Json
+  recommendations Json?
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@map("learning_path")
+}
+
+model ChatMessage {
+  id            String   @id @default(cuid())
+  userId        String
+  role          ChatRole
+  content       String
+  lessonContext String?
+  courseId      String?
+  sources       Json?
+  createdAt     DateTime @default(now())
+  course        Course?  @relation(fields: [courseId], references: [id])
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId])
+  @@map("chat_message")
+}
+
+model RiskAssessment {
+  id             String          @id @default(cuid())
+  userId         String
+  riskLevel      RiskLevel
+  confidence     Float
+  factors        Json
+  methodology    RiskMethodology
+  recommendation String?
+  assessedAt     DateTime        @default(now())
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("risk_assessment")
+}
+
+model StudyGroup {
+  id          String   @id @default(cuid())
+  courseId    String
+  name        String
+  studentIds  Json
+  matchReason Json?
+  createdAt   DateTime @default(now())
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("study_group")
+}
+
+model InstructorInsight {
+  id           String   @id @default(cuid())
+  instructorId String
+  courseId     String
+  createdAt    DateTime @default(now())
+  category     String
+  insight      String
+  isRead       Boolean  @default(false)
+  severity     String   @default("info")
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor   User     @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  @@map("instructor_insight")
+}
+
+model PlatformMetric {
+  id         String   @id @default(cuid())
+  metric     String
+  value      Float
+  period     String
+  recordedAt DateTime @default(now())
+
+  @@index([metric, recordedAt])
+  @@map("platform_metric")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(INFO)
+  title     String
+  message   String
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification")
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum CourseType {
+  BOOTCAMP
+  RECORDED_COURSE
+  SELF_PACED
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+  PAUSED
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ContentType {
+  VIDEO
+  TEXT
+  INTERACTIVE
+  QUIZ
+}
+
+enum AssessmentType {
+  ADAPTIVE_QUIZ
+  FLASHCARD
+  PRACTICE
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum RiskMethodology {
+  LLM
+  HEURISTIC
+  SKLEARN
+}
+
+enum NotificationType {
+  INFO
+  ACHIEVEMENT
+  REMINDER
+  ALERT
+  INSIGHT
+}

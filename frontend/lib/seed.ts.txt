@@ -1,0 +1,533 @@
+import prisma from './prisma';
+
+async function main() {
+  console.log('🌱 Seeding atomlearn database with real atomcamp.com data...\n');
+
+  // ─── Clean existing data (reverse FK order) ─────────────────────────────
+  console.log('Cleaning existing data...');
+  await prisma.notification.deleteMany();
+  await prisma.instructorInsight.deleteMany();
+  await prisma.studyGroup.deleteMany();
+  await prisma.riskAssessment.deleteMany();
+  await prisma.chatMessage.deleteMany();
+  await prisma.learningPath.deleteMany();
+  await prisma.assessment.deleteMany();
+  await prisma.progress.deleteMany();
+  await prisma.enrollment.deleteMany();
+  await prisma.badge.deleteMany();
+  await prisma.userProfile.deleteMany();
+  await prisma.lesson.deleteMany();
+  await prisma.module.deleteMany();
+  await prisma.course.deleteMany();
+  await prisma.user.deleteMany();
+  console.log('Done.\n');
+
+  // ─── Instructors ─────────────────────────────────────────────────────────
+  const instructors: {
+    id: string; name: string; email: string; slug: string;
+    image: string | null; bio: string; courseCount: number;
+  }[] = [
+    { id: 'instr-naveed-001', name: 'Naveed Iftikhar', email: 'naveed@atomcamp.com', slug: 'naveed-iftikhar', image: null, bio: 'Co-Founder atomcamp & AI Strategist. PhD in AI with years of experience in ML, DL, and building AI products.', courseCount: 1 },
+    { id: 'instr-sidra-002', name: 'Sidra Cheema', email: 'sidra@atomcamp.com', slug: 'sidra-cheema', image: null, bio: 'Data Analytics expert specializing in Excel, Power BI, SQL, and data-driven decision making.', courseCount: 1 },
+    { id: 'instr-jehangir-003', name: 'Jehangir Amjad', email: 'jehangir@atomcamp.com', slug: 'jehangir-amjad', image: null, bio: 'AI researcher and educator with expertise in ML, NLP, and cutting-edge AI technologies.', courseCount: 1 },
+    { id: 'instr-hussain-004', name: 'Hussain Shahbaz', email: 'hussain@atomcamp.com', slug: 'hussain-shahbaz', image: null, bio: 'Automation specialist with deep expertise in RPA, n8n, Power Automate, and workflow optimization.', courseCount: 1 },
+    { id: 'instr-umair-005', name: 'Muhammad Umair', email: 'umair@atomcamp.com', slug: 'muhammad-umair', image: null, bio: 'Agentic AI expert specializing in LangChain, LangGraph, CrewAI, and building production-ready AI agents.', courseCount: 2 },
+    { id: 'instr-berjees-006', name: 'Berjees Shaikh', email: 'berjees@atomcamp.com', slug: 'berjees-shaikh', image: null, bio: 'Python and AI educator with hands-on experience in data science, automation, and AI application development.', courseCount: 1 },
+  ];
+
+  const now = new Date();
+  for (const inst of instructors) {
+    await prisma.user.upsert({
+      where: { email: inst.email },
+      create: { id: inst.id, name: inst.name, email: inst.email, emailVerified: true, image: inst.image, createdAt: now, updatedAt: now },
+      update: { name: inst.name, image: inst.image, updatedAt: now },
+    });
+    await prisma.userProfile.upsert({
+      where: { userId: inst.id },
+      create: { userId: inst.id, role: 'INSTRUCTOR' as const, background: inst.bio, onboarded: true, createdAt: now, updatedAt: now },
+      update: { background: inst.bio, updatedAt: now },
+    });
+  }
+  console.log(`✅ Created ${instructors.length} instructors`);
+
+  // ─── Course Data ─────────────────────────────────────────────────────────
+  type LessonData = { title: string; contentType: 'VIDEO' | 'TEXT' | 'INTERACTIVE' | 'QUIZ'; duration: number; order: number; content: string };
+  type ModuleData = { title: string; description: string; order: number; estimatedMinutes: number; lessons: LessonData[] };
+  type CourseData = { slug: string; title: string; description: string; type: 'BOOTCAMP' | 'RECORDED_COURSE' | 'SELF_PACED'; status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'; price: number; duration: string; language: string; thumbnailUrl: string | null; tags: string[]; instructorEmail: string; modules: ModuleData[] };
+
+  const courses: CourseData[] = [
+    // ═══ 1. AI Bootcamp ═══
+    {
+      slug: 'ai-bootcamp', title: 'Artificial Intelligence Bootcamp',
+      description: 'A hands-on, practical program designed to take beginners to job-ready AI professionals in just 3 months. Covers Python, Machine Learning, Deep Learning, NLP, Computer Vision, Generative AI, LLMs, MLOps, and AI Agents.',
+      type: 'BOOTCAMP', status: 'PUBLISHED', price: 75000, duration: '3 Months', language: 'en',
+      thumbnailUrl: null, tags: ['python', 'machine-learning', 'deep-learning', 'nlp', 'computer-vision', 'generative-ai', 'llm', 'mlops'],
+      instructorEmail: 'naveed@atomcamp.com',
+      modules: [
+        {
+          title: 'Python for AI', description: 'Master Python programming fundamentals for AI/ML applications. Covers data structures, control flow, functions, OOP, exception handling, and file I/O.',
+          order: 0, estimatedMinutes: 480,
+          lessons: [
+            { title: 'Python Basics', contentType: 'TEXT', duration: 60, order: 0, content: 'Python is a versatile, high-level programming language widely used in AI and data science. This lesson covers Python history, features, expressions and operators — arithmetic, assignment, comparison, logical. You will learn about the type() function, type inference, and core data structures including lists, tuples, dictionaries, and sets. Hands-on practice with string manipulation and basic input/output operations.' },
+            { title: 'Expressions, Conditional Statements & For Loops', contentType: 'TEXT', duration: 60, order: 1, content: 'Master the art of controlling program flow in Python. Learn operator precedence and associativity for evaluating complex expressions. Dive into conditional statements — if, elif, else — and understand how Python executes code based on boolean conditions. Master iteration using for loops with range(), iteration over lists, and strings. Practice combining conditionals with loops for real-world problem solving.' },
+            { title: 'While Loops, Break/Continue, and Nested Loops', contentType: 'TEXT', duration: 60, order: 2, content: 'Deepen your understanding of iteration with while loops in Python. Learn the syntax, condition checking, and practical applications of while loops. Master the break statement to exit loops prematurely and continue to skip iterations. Implement nested loops for complex iterations like matrix traversal and multi-dimensional data processing.' },
+            { title: 'Functions', contentType: 'TEXT', duration: 60, order: 3, content: 'Functions are the building blocks of reusable code in Python. This lesson covers defining and calling user-defined functions, parameters and arguments (positional, keyword, default values), the return statement, variable scope and lifetime, lambda functions, and documentation best practices for code readability.' },
+            { title: 'Exception Handling and File Handling', contentType: 'TEXT', duration: 60, order: 4, content: 'Robust programs handle errors gracefully. Learn about Python\'s exception hierarchy, try-except blocks, handling multiple exceptions, else and finally clauses. Master file handling — opening, reading, writing, and closing files using context managers. Understand different file modes and working with CSV, JSON, and text file formats.' },
+          ],
+        },
+        {
+          title: 'No-Code AI Agents', description: 'Learn to design, automate, and deploy AI agents using powerful no-code tools like n8n, Power Automate, Azure AI Foundry, and Microsoft Copilot Studio.',
+          order: 1, estimatedMinutes: 300,
+          lessons: [
+            { title: 'n8n Workflow Automation', contentType: 'TEXT', duration: 60, order: 0, content: 'n8n is a powerful workflow automation tool that enables building AI agents with drag-and-drop simplicity. This lesson covers workflow automation with n8n nodes, connecting APIs and webhooks, data sources integration, and hands-on building of an agent that automates research or reporting tasks. Learn to trigger actions, transform data, and orchestrate multi-step AI workflows.' },
+            { title: 'Power Automate Desktop', contentType: 'TEXT', duration: 60, order: 1, content: 'Microsoft Power Automate Desktop enables automating business workflows with AI triggers. Explore integration with Microsoft 365 and enterprise apps. Learn to create automated flows that respond to events like emails, form submissions, and data updates. Build practical automations that save hours of manual work each week.' },
+            { title: 'Azure AI Foundry', contentType: 'TEXT', duration: 60, order: 2, content: 'Deploy AI models and services on Azure without writing code. This lesson covers connecting cognitive services for vision, speech, and language processing. Learn to build AI agents using Azure\'s prebuilt models and deploy them at scale with enterprise-grade security and reliability.' },
+            { title: 'Microsoft Copilot Studio', contentType: 'TEXT', duration: 60, order: 3, content: 'Customize Microsoft Copilot with no-code workflows. Build conversational AI experiences for Teams and Office applications. Learn to design domain-specific Copilots for business tasks, integrate with enterprise data sources, and deploy AI assistants that enhance workplace productivity.' },
+          ],
+        },
+        {
+          title: 'Exploratory Data Analysis', description: 'Learn the art of exploring and understanding data before applying ML models. Covers missing value analysis, outlier detection, feature selection, and hypothesis testing.',
+          order: 2, estimatedMinutes: 360,
+          lessons: [
+            { title: 'Introduction and Missing Value Analysis', contentType: 'TEXT', duration: 60, order: 0, content: 'EDA is the critical first step in any data science project. This lesson covers the importance of EDA, steps involved in exploring datasets, identifying and handling missing values through various imputation techniques, and understanding data quality issues that impact model performance.' },
+            { title: 'Data Consistency, Binning, and Outlier Analysis', contentType: 'TEXT', duration: 60, order: 1, content: 'Ensure your data is reliable and consistent. Learn fuzzy logic techniques for data consistency checks, binning and discretization methods for continuous variables, outlier detection algorithms, and treatment strategies. Master the balance between removing noise and preserving valuable information.' },
+            { title: 'Feature Selection and Data Wrangling', contentType: 'TEXT', duration: 60, order: 2, content: 'Not all features are created equal. Explore filter methods, wrapper methods, and embedded methods for feature selection. Master data wrangling techniques for cleaning and transforming data, handling categorical variables through encoding, and preparing data for machine learning pipelines.' },
+            { title: 'Inference, Hypothesis Testing, and Visualization', contentType: 'TEXT', duration: 60, order: 3, content: 'Draw meaningful conclusions from data. Learn the t-test, chi-square test, and ANOVA for hypothesis testing. Master visualization techniques including histograms, box plots, scatter plots, and pair plots. Apply these skills in a hands-on practical session using real datasets to complete a comprehensive EDA.' },
+          ],
+        },
+        {
+          title: 'Mathematics for AI', description: 'Build the mathematical foundation needed for AI/ML. Covers linear algebra, probability, statistics, and their practical applications using NumPy, pandas, and SciPy.',
+          order: 3, estimatedMinutes: 360,
+          lessons: [
+            { title: 'Linear Algebra with NumPy', contentType: 'TEXT', duration: 60, order: 0, content: 'Linear algebra is the language of AI. Learn vectors, matrices, and their operations. Master NumPy for efficient matrix computations — creating arrays, indexing, slicing, broadcasting, matrix multiplication, finding determinants, and solving linear equations. Understand how these concepts power neural networks.' },
+            { title: 'Probability and Descriptive Statistics', contentType: 'TEXT', duration: 60, order: 1, content: 'Probability theory forms the backbone of ML algorithms. Learn basic probability rules, distributions (normal, binomial, Poisson), random variables, expectation, and variance. Master descriptive statistics — mean, median, mode, range, variance, standard deviation — using pandas and SciPy for computation.' },
+            { title: 'Inferential Statistics', contentType: 'TEXT', duration: 60, order: 2, content: 'Make predictions from data using inferential statistics. Understand sampling distributions and the Central Limit Theorem. Learn confidence intervals, hypothesis testing, correlation analysis, and simple linear regression. Master visualization with Seaborn and Matplotlib to understand data distributions and relationships.' },
+          ],
+        },
+        {
+          title: 'Machine Learning and Deep Learning', description: 'Comprehensive coverage of supervised, unsupervised, and deep learning algorithms with hands-on implementation using scikit-learn and TensorFlow.',
+          order: 4, estimatedMinutes: 600,
+          lessons: [
+            { title: 'Overview of Machine Learning', contentType: 'TEXT', duration: 60, order: 0, content: 'Machine Learning enables computers to learn from data without explicit programming. This lesson covers supervised, unsupervised, and reinforcement learning paradigms. Understand the ML workflow from data collection to model deployment. Get introduced to essential Python libraries — scikit-learn, TensorFlow, and PyTorch.' },
+            { title: 'Supervised Learning and Linear Regression', contentType: 'TEXT', duration: 60, order: 1, content: 'Linear regression is the foundation of predictive modeling. Learn the concept, loss functions (MSE, MAE), and evaluation metrics (R-squared, Adjusted R-squared). Build and train a linear regression model using scikit-learn. Visualize predictions vs actuals to assess model performance.' },
+            { title: 'Classification Algorithms', contentType: 'TEXT', duration: 60, order: 2, content: 'Master classification algorithms for predicting categorical outcomes. Learn Logistic Regression for binary classification, Support Vector Machines with different kernels, Decision Trees for interpretable models, and Random Forests for ensemble learning. Understand Naive Bayes, performance metrics like precision, recall, F1-score, and confusion matrices.' },
+            { title: 'Clustering and Unsupervised Learning', contentType: 'TEXT', duration: 60, order: 3, content: 'Discover hidden patterns in unlabeled data. Learn K-means and K-medoids partitioning algorithms, hierarchical clustering approaches, and DBSCAN for density-based clustering. Master cluster evaluation using silhouette coefficient and Davies-Bouldin index. Apply these techniques to customer segmentation and anomaly detection.' },
+            { title: 'Introduction to Deep Learning', contentType: 'TEXT', duration: 60, order: 4, content: 'Deep Learning revolutionizes AI through neural networks. Understand the architecture of deep neural networks, activation functions (ReLU, sigmoid, tanh), backpropagation, and gradient descent. Build your first deep neural network from scratch and learn strategies for hyperparameter tuning including learning rate, batch size, and regularization.' },
+          ],
+        },
+        {
+          title: 'Multimodal Generative AI - Agents', description: 'Explore the frontier of generative AI with multimodal models, LangChain, and agent-based architectures for text, speech, and image generation.',
+          order: 5, estimatedMinutes: 360,
+          lessons: [
+            { title: 'Introduction to Generative AI and Multimodal Models', contentType: 'TEXT', duration: 60, order: 0, content: 'Generative AI is transforming industries through content creation. Understand how multimodal models differ from single-modality approaches. Explore the OpenAI API capabilities for text, speech, and image generation. Learn the fundamentals of prompt engineering and getting structured outputs from LLMs.' },
+            { title: 'Speech Synthesis and Conversational Agents', contentType: 'TEXT', duration: 60, order: 1, content: 'Voice is the next frontier in AI interaction. Dive into text-to-speech and speech-to-text models using Eleven Labs and HeyGen. Build conversational AI agents that understand and respond in natural language. Learn to integrate voice capabilities into your AI applications.' },
+            { title: 'Advanced Agent Development with LangChain', contentType: 'TEXT', duration: 60, order: 2, content: 'LangChain is the leading framework for building LLM-powered applications. Master chains, tool integration, prompt templates, and memory systems. Learn to build, customize, and deploy agents that can reason, use tools, and maintain context across multiple interactions.' },
+            { title: 'Building with CrewAI and Multi-Agent Systems', contentType: 'TEXT', duration: 60, order: 3, content: 'Complex tasks require multiple AI agents working together. Learn CrewAI for defining agent roles, task delegation, and multi-agent collaboration. Build real-world agent teams that can research, write, review, and deliver complete projects autonomously.' },
+          ],
+        },
+        {
+          title: 'Computer Vision', description: 'Master computer vision techniques from CNNs to YOLO object detection, using OpenCV and state-of-the-art models for real-world image analysis.',
+          order: 6, estimatedMinutes: 420,
+          lessons: [
+            { title: 'Introduction to Convolutional Neural Networks', contentType: 'TEXT', duration: 60, order: 0, content: 'CNNs revolutionized computer vision by learning hierarchical features from images. Understand CNN architecture — convolutional layers, pooling, and fully connected layers. Build and train your first CNN for image classification. Learn about stride, padding, and filter design.' },
+            { title: 'Transfer Learning and YOLO Object Detection', contentType: 'TEXT', duration: 60, order: 1, content: 'Transfer learning enables leveraging pre-trained models for new tasks. Learn to fine-tune models like ResNet and EfficientNet. Master YOLO (You Only Look Once) for real-time object detection. Train a custom YOLO model for specific object detection applications.' },
+            { title: 'OpenCV for Image Processing', contentType: 'TEXT', duration: 60, order: 2, content: 'OpenCV is the industry standard for computer vision. Learn image preprocessing techniques — filtering, edge detection, color space conversion, and morphological operations. Build a guided project applying computer vision techniques to solve a real-world problem.' },
+          ],
+        },
+        {
+          title: 'Natural Language Processing', description: 'Comprehensive NLP coverage from text preprocessing to transformers and LLMs. Learn tokenization, embeddings, sequence models, and fine-tuning.',
+          order: 7, estimatedMinutes: 420,
+          lessons: [
+            { title: 'NLP Fundamentals and Text Preprocessing', contentType: 'TEXT', duration: 60, order: 0, content: 'Natural Language Processing enables computers to understand human language. Learn text normalization techniques — lowercasing, punctuation removal, tokenization, and stopword removal. Master text representation methods including Bag of Words, Count Vectorizer, and TF-IDF for converting text to numerical features.' },
+            { title: 'Advanced NLP: Word Embeddings and Sequence Models', contentType: 'TEXT', duration: 60, order: 1, content: 'Word embeddings capture semantic meaning of words. Learn Word2Vec and GloVe for creating dense vector representations. Explore sequence models including RNNs, LSTMs, and GRUs for processing sequential text data. Apply these to text classification and sentiment analysis tasks.' },
+            { title: 'Transformers and Large Language Models', contentType: 'TEXT', duration: 60, order: 2, content: 'The Transformer architecture revolutionized NLP. Understand self-attention mechanisms, multi-head attention, and positional encodings. Learn about large language models like GPT, BERT, and their variants. Master techniques for fine-tuning pre-trained LLMs for specific downstream tasks.' },
+          ],
+        },
+        {
+          title: 'Building and Deploying AI Systems', description: 'Learn MLOps practices for production AI. Covers Git, Docker, CI/CD, FastAPI, cloud deployment, and end-to-end ML pipeline orchestration.',
+          order: 8, estimatedMinutes: 420,
+          lessons: [
+            { title: 'MLOps Foundations and Git', contentType: 'TEXT', duration: 60, order: 0, content: 'MLOps brings DevOps principles to machine learning. Understand the MLOps lifecycle vs traditional DevOps, core principles of automation, reproducibility, and scalability. Master Git for ML workflows — managing code, datasets, and model versions. Learn best practices for collaborative AI development.' },
+            { title: 'Docker and Containerization for AI', contentType: 'TEXT', duration: 60, order: 1, content: 'Containerization ensures ML models run consistently across environments. Learn why containers matter for ML/LLM projects. Write efficient Dockerfiles for training and inference environments. Package AI applications with all dependencies for seamless deployment.' },
+            { title: 'FastAPI and Model Serving', contentType: 'TEXT', duration: 60, order: 2, content: 'FastAPI is the leading Python framework for building ML APIs. Design REST APIs for ML/LLM models with automatic documentation. Implement model loading, inference endpoints, and request validation. Containerize APIs for portability and scale.' },
+            { title: 'Cloud Deployment and CI/CD', contentType: 'TEXT', duration: 60, order: 3, content: 'Deploy AI applications to production with confidence. Learn CI/CD with GitHub Actions for automating training and testing workflows. Deploy models on Google Cloud Run and App Engine. Automate deployment using GitHub Actions with gcloud CLI. Build an end-to-end pipeline from data to deployed API.' },
+          ],
+        },
+      ],
+    },
+
+    // ═══ 2. Data Analytics Bootcamp ═══
+    {
+      slug: 'data-analytics-bootcamp', title: 'Data Analytics Bootcamp',
+      description: 'Master Excel, Power BI, SQL, Python, and Machine Learning in just 3 months. Designed for non-technical backgrounds to become job-ready data analysts.',
+      type: 'BOOTCAMP', status: 'PUBLISHED', price: 50000, duration: '3 Months', language: 'en',
+      thumbnailUrl: null, tags: ['excel', 'power-bi', 'sql', 'python', 'data-analytics', 'machine-learning'],
+      instructorEmail: 'sidra@atomcamp.com',
+      modules: [
+        {
+          title: 'Business Intelligence using Excel', description: 'Transform raw data into actionable insights using Excel. Covers Power Query, Power Pivot, DAX, PivotTables, and interactive dashboards.',
+          order: 0, estimatedMinutes: 480,
+          lessons: [
+            { title: 'Excel for Business Intelligence', contentType: 'TEXT', duration: 60, order: 0, content: 'Excel is the most widely used BI tool globally. Learn Excel\'s role in business intelligence — data entry, formatting, essential formulas (SUM, AVERAGE, IF, COUNTIF), sorting, filtering, conditional formatting, and data validation. Master Microsoft 365 Copilot for automating Excel tasks and generating insights.' },
+            { title: 'Data Literacy and Statistical Concepts', contentType: 'TEXT', duration: 60, order: 1, content: 'Build a strong foundation in data literacy. Understand data types and structures, descriptive statistics (mean, median, mode, variance, standard deviation), data relationships, unique keys, identifiers, statistical inference, and sampling techniques. Learn regression analysis basics for understanding variable relationships.' },
+            { title: 'Data Cleaning with Power Query', contentType: 'TEXT', duration: 60, order: 2, content: 'Real-world data is messy. Master Power Query for data transformation — handling missing data, removing duplicates, extracting data from external sources (CSV, web, databases), merging and appending tables. Learn text functions (LEFT, RIGHT, CONCATENATE, TRIM) for data cleaning.' },
+            { title: 'Data Modeling with Power Pivot', contentType: 'TEXT', duration: 60, order: 3, content: 'Power Pivot enables handling large datasets in Excel. Create data models and relationships, understand measures, calculated fields, and DAX basics. Build a BI dashboard integrating Power Query and Power Pivot with interactive slicers and PivotCharts.' },
+          ],
+        },
+        {
+          title: 'Business Intelligence with Power BI', description: 'Create stunning interactive dashboards with Power BI. Covers data modeling, DAX, visualizations, and mobile-optimized reports.',
+          order: 1, estimatedMinutes: 360,
+          lessons: [
+            { title: 'Power BI Fundamentals', contentType: 'TEXT', duration: 60, order: 0, content: 'Power BI is Microsoft\'s flagship BI tool. Learn to install Power BI Desktop, explore the interface, and understand the BI workflow. Master Power Query editor for connecting to data sources, checking data quality, profiling metrics, and transforming tables.' },
+            { title: 'Data Modeling and DAX', contentType: 'TEXT', duration: 60, order: 1, content: 'Data modeling is the heart of Power BI. Learn normalization, fact and dimension tables, star schemas, and relationship cardinality. Master DAX fundamentals — calculated columns vs measures, row context vs filter context, time intelligence patterns, and advanced functions like CALCULATE, FILTER, and ALL.' },
+            { title: 'Data Visualization and Reporting', contentType: 'TEXT', duration: 60, order: 2, content: 'Transform data into compelling visual stories. Learn best practices for visualizing data, designing effective reports, and building interactive dashboards. Master bookmarks, slicer panels, parameters, tooltips, and row-level security. Optimize reports for mobile viewing.' },
+          ],
+        },
+        {
+          title: 'Data Analysis using SQL', description: 'Query and manipulate databases using SQL. Covers SELECT statements, joins, subqueries, window functions, and data modification.',
+          order: 2, estimatedMinutes: 420,
+          lessons: [
+            { title: 'SQL Fundamentals', contentType: 'TEXT', duration: 60, order: 0, content: 'SQL is the universal language for data querying. Learn database management systems overview, basic SQL syntax, data types, the SELECT statement, and retrieving data from tables. Understand the flow of SQL commands and how databases process queries.' },
+            { title: 'Filtering, Sorting, and Aggregating', contentType: 'TEXT', duration: 60, order: 1, content: 'Refine your queries using WHERE clauses for filtering, ORDER BY for sorting, and LIMIT for result restriction. Master aggregate functions (COUNT, SUM, AVG, MIN, MAX) with GROUP BY for summary statistics. Use HAVING to filter grouped data.' },
+            { title: 'Table Joins and Advanced Queries', contentType: 'TEXT', duration: 60, order: 2, content: 'Combine data from multiple tables using INNER, LEFT, RIGHT, and FULL OUTER JOINs. Master subqueries, derived tables, and Common Table Expressions (CTEs). Learn window functions including RANK, DENSE_RANK, ROW_NUMBER, and data modification commands (INSERT, UPDATE, DELETE).' },
+            { title: 'Advanced SQL and AI Integration', contentType: 'TEXT', duration: 60, order: 3, content: 'Take SQL to the next level with primary keys, auto-increments, indexing for performance optimization, and date variable handling. Learn how AI is transforming SQL programming with natural language querying and intelligent query optimization.' },
+          ],
+        },
+        {
+          title: 'AI for Data Analytics', description: 'Leverage AI tools to supercharge your analytics workflow. Covers prompt engineering, AI-assisted cleaning, dashboarding, and storytelling.',
+          order: 3, estimatedMinutes: 360,
+          lessons: [
+            { title: 'AI-Assisted Data Analysis', contentType: 'TEXT', duration: 60, order: 0, content: 'AI is transforming how analysts work with data. Learn prompt engineering for data analysts — writing structured prompts for analytics tasks, context-setting, and task breakdown. Use ChatGPT, Gemini, and Julius AI to accelerate data cleaning, EDA, and reporting workflows.' },
+            { title: 'AI for Dashboarding and Visualization', contentType: 'TEXT', duration: 60, order: 1, content: 'Let AI help you design better dashboards. Learn to use AI for suggesting KPIs, visuals, and layouts. Master Microsoft Copilot in Power BI for AI-generated visual summaries and insights. Convert ambiguous business questions into clear dashboard requirements using AI assistance.' },
+            { title: 'Responsible AI in Analytics', contentType: 'TEXT', duration: 60, order: 2, content: 'With great power comes great responsibility. Learn privacy, security, and data protection fundamentals for AI-assisted analytics. Understand how to avoid AI hallucinations, cross-check insights with traditional tools, and ensure transparency in AI-assisted workflows.' },
+          ],
+        },
+        {
+          title: 'Python for Data Analysis', description: 'Learn Python programming from scratch for data analysis. Covers data structures, control flow, functions, NumPy, and Matplotlib.',
+          order: 4, estimatedMinutes: 420,
+          lessons: [
+            { title: 'Python Essentials for Analytics', contentType: 'TEXT', duration: 60, order: 0, content: 'Python has become the language of choice for data analysis. Set up your Python environment with Jupyter Notebook. Learn Python basics — variables, data types, expressions, operators, and data structures including lists, tuples, dictionaries, and sets.' },
+            { title: 'Control Flow and Functions', contentType: 'TEXT', duration: 60, order: 1, content: 'Write structured Python programs using conditional statements (if/elif/else), for and while loops, break/continue statements. Master functions — defining, parameters, return values, scope, and lambda functions. Apply these skills to data processing tasks.' },
+            { title: 'NumPy and Matplotlib for Data Analysis', contentType: 'TEXT', duration: 60, order: 2, content: 'NumPy enables efficient numerical computations in Python. Learn multi-dimensional arrays, indexing, slicing, reshaping, and element-wise operations. Master Matplotlib for creating publication-quality visualizations — line plots, scatter plots, bar charts, histograms, and customizing plot elements.' },
+          ],
+        },
+        {
+          title: 'Machine Learning for Analytics', description: 'Introduction to Machine Learning for data analysts. Covers regression, classification, clustering, and model evaluation.',
+          order: 5, estimatedMinutes: 480,
+          lessons: [
+            { title: 'Machine Learning Fundamentals', contentType: 'TEXT', duration: 60, order: 0, content: 'Machine Learning enables predictive analytics. Understand supervised, unsupervised, and reinforcement learning. Learn the ML workflow from data collection to deployment. Get introduced to scikit-learn for implementing ML models with minimal code.' },
+            { title: 'Regression and Classification', contentType: 'TEXT', duration: 60, order: 1, content: 'Predict numerical values and categories using ML. Master linear regression, logistic regression, decision trees, and random forests. Learn model evaluation techniques — cross-validation, confusion matrices, ROC curves, and feature importance analysis.' },
+            { title: 'Customer Segmentation with K-Means', contentType: 'TEXT', duration: 60, order: 2, content: 'Discover customer segments using unsupervised learning. Master K-Means clustering algorithm, implement it with scikit-learn, and evaluate cluster quality using silhouette scores. Apply customer segmentation to real business problems for targeted marketing and personalized recommendations.' },
+          ],
+        },
+      ],
+    },
+
+    // ═══ 3. Agentic AI Bootcamp ═══
+    {
+      slug: 'agentic-ai-bootcamp', title: 'Agentic AI Bootcamp',
+      description: 'Build powerful, personalized AI agents in 2 months. Covers Python, LLMs, LangChain, LangGraph, CrewAI, RAG, and deployment of production-ready AI agents.',
+      type: 'BOOTCAMP', status: 'PUBLISHED', price: 50000, duration: '2 Months', language: 'en',
+      thumbnailUrl: null, tags: ['agentic-ai', 'langchain', 'langgraph', 'crewai', 'rag', 'llm', 'ai-agents'],
+      instructorEmail: 'umair@atomcamp.com',
+      modules: [
+        {
+          title: 'Python for AI Development', description: 'Essential Python programming for building AI agents and applications.',
+          order: 0, estimatedMinutes: 240,
+          lessons: [
+            { title: 'Python Fundamentals', contentType: 'TEXT', duration: 60, order: 0, content: 'Build the Python foundation needed for AI development. Learn variables, loops, functions, and working with APIs in Python. Master JSON handling, data processing, and writing clean, reusable scripts. Introduction to automation with Python for AI workflows.' },
+          ],
+        },
+        {
+          title: 'AI and Large Language Models', description: 'Understand how LLMs work and how to leverage them in applications.',
+          order: 1, estimatedMinutes: 240,
+          lessons: [
+            { title: 'LLM Fundamentals and Prompt Engineering', contentType: 'TEXT', duration: 60, order: 0, content: 'Large Language Models are the engine of modern AI. Learn how models like GPT work, understand prompt engineering fundamentals, system prompts, and structured outputs. Master the OpenAI API for integrating LLMs into applications.' },
+          ],
+        },
+        {
+          title: 'Building AI Applications', description: 'Design and build AI-powered applications with function calling and tool usage.',
+          order: 2, estimatedMinutes: 240,
+          lessons: [
+            { title: 'AI Application Development', contentType: 'TEXT', duration: 60, order: 0, content: 'Design AI-powered applications from scratch. Learn function calling and tool usage patterns, build assistants for email writing, summarization, and data analysis. Handle user inputs, structure AI workflows, and create robust AI application architectures.' },
+          ],
+        },
+        {
+          title: 'Retrieval-Augmented Generation (RAG)', description: 'Build document-based AI chat systems using embeddings and vector databases.',
+          order: 3, estimatedMinutes: 240,
+          lessons: [
+            { title: 'RAG Fundamentals and Implementation', contentType: 'TEXT', duration: 60, order: 0, content: 'RAG enables AI to answer questions based on your data. Learn embeddings and vector databases, document processing (PDFs, text data), chunking strategies, and retrieval techniques. Build a document-based AI chat system that provides grounded, source-cited responses.' },
+          ],
+        },
+        {
+          title: 'LangChain for AI Workflows', description: 'Build modular AI pipelines using the LangChain framework.',
+          order: 4, estimatedMinutes: 240,
+          lessons: [
+            { title: 'LangChain Fundamentals', contentType: 'TEXT', duration: 60, order: 0, content: 'LangChain is the leading framework for LLM application development. Learn chains, tool integration, prompt templates, and memory systems. Build modular AI pipelines that can reason, use external tools, and maintain conversation context.' },
+          ],
+        },
+        {
+          title: 'LangGraph for Agentic Systems', description: 'Build state-based, multi-step AI agents with LangGraph.',
+          order: 5, estimatedMinutes: 240,
+          lessons: [
+            { title: 'LangGraph and Agent Workflows', contentType: 'TEXT', duration: 60, order: 0, content: 'LangGraph enables building controllable, state-based AI agents. Learn state-based workflows, multi-step reasoning, decision flows, and production-ready agent logic. Build agents that can plan, execute, and iterate on complex tasks autonomously.' },
+          ],
+        },
+        {
+          title: 'Multi-Agent Systems with CrewAI', description: 'Orchestrate multiple AI agents working together on complex tasks.',
+          order: 6, estimatedMinutes: 240,
+          lessons: [
+            { title: 'CrewAI and Multi-Agent Collaboration', contentType: 'TEXT', duration: 60, order: 0, content: 'Complex tasks require teams of AI agents. Learn CrewAI for defining agent roles, task delegation, and multi-agent collaboration workflows. Understand Agent2Agent (A2A) protocol for designing interoperable agents. Build real-world agent teams with delegation and inter-agent communication.' },
+          ],
+        },
+        {
+          title: 'Deployment of AI Agents', description: 'Deploy AI agents to production using FastAPI, Streamlit, and cloud platforms.',
+          order: 7, estimatedMinutes: 240,
+          lessons: [
+            { title: 'Agent Deployment and Production', contentType: 'TEXT', duration: 60, order: 0, content: 'Take your AI agents to production. Deploy using FastAPI for building agent-based APIs, Streamlit for rapid UI development, and Replit for quick hosting. Learn managing API keys, environments, security best practices, and integrating agents with real-world systems via webhooks and external tools.' },
+          ],
+        },
+        {
+          title: 'Capstone Project', description: 'Design and develop a complete AI agent application from concept to deployment.',
+          order: 8, estimatedMinutes: 360,
+          lessons: [
+            { title: 'AI Agent Capstone Project', contentType: 'TEXT', duration: 60, order: 0, content: 'Apply everything you\'ve learned in a comprehensive capstone project. Design and develop a complete AI application or agent, integrate LLMs, RAG and multi-agent systems, deploy your solution, and present your project. Build portfolio-ready projects showcasing your agentic AI skills.' },
+          ],
+        },
+      ],
+    },
+
+    // ═══ 4. Automation with AI Bootcamp ═══
+    {
+      slug: 'automation-with-ai', title: 'Automation With AI Bootcamp',
+      description: 'Transform daily tasks into automated workflows. A 6-week hands-on program covering n8n, Power Automate, Make.com, and Zapier for no-code automation.',
+      type: 'BOOTCAMP', status: 'PUBLISHED', price: 30000, duration: '6 Weeks', language: 'en',
+      thumbnailUrl: null, tags: ['automation', 'n8n', 'power-automate', 'make', 'zapier', 'rpa', 'no-code'],
+      instructorEmail: 'hussain@atomcamp.com',
+      modules: [
+        {
+          title: 'n8n Workflow Automation', description: 'Build powerful automation workflows with n8n for e-commerce, finance, and service businesses.',
+          order: 0, estimatedMinutes: 360,
+          lessons: [
+            { title: 'Automated Order and COD Assistant', contentType: 'TEXT', duration: 60, order: 0, content: 'Build an automated COD reminder system using n8n. Learn webhooks for receiving real-time order data, API basics for fetching order status, data validation, delay/scheduler logic, WhatsApp/SMS integration, and logging with Google Sheets. Reduce COD delivery failures by 25% with automated reminders.' },
+            { title: 'Invoice Generator and Payment Reminder Bot', contentType: 'TEXT', duration: 60, order: 1, content: 'Automate your billing process. Learn triggering workflows from Google Sheets, dynamic document generation with Google Docs/PDF APIs, email automation, conditional reminders, and payment tracking. Save 3+ hours weekly with personalized automated invoice workflows.' },
+            { title: 'Appointment and Reminder Assistant', contentType: 'TEXT', duration: 60, order: 2, content: 'Build a multi-channel scheduling system. Master triggers from booking forms, webhooks for real-time booking, multi-step scheduling workflows, and CRM-style logging. Reduce missed appointments by 35% with automated, personalized reminders based on customer history.' },
+          ],
+        },
+        {
+          title: 'Power Automate Desktop RPA', description: 'Learn Robotic Process Automation with Power Automate for enterprise workflows.',
+          order: 1, estimatedMinutes: 360,
+          lessons: [
+            { title: 'RPA Fundamentals and Tools', contentType: 'TEXT', duration: 60, order: 0, content: 'Robotic Process Automation transforms business operations. Learn what RPA is and why it matters in business, finance, and operations. Explore tools including n8n, Power Automate Desktop, UiPath, and Make.com. See how a small business reduced 70% of manual reporting work with RPA.' },
+            { title: 'Invoice Processing Automation', contentType: 'TEXT', duration: 60, order: 1, content: 'Automate complex invoice handling using Excel and accounting software. Learn automation of single-product vs multi-product invoices, flow variables, date formatting, and nested loops. Process 200+ invoices per week automatically, saving 8+ hours of manual work.' },
+            { title: 'Web Scraping Automation', contentType: 'TEXT', duration: 60, order: 2, content: 'Extract and organize web data automatically. Learn scraping fixed vs dynamic pages, navigating websites using UI elements, and saving product data into structured Excel sheets. Build a bot to scrape 1,000+ product listings for pricing comparison.' },
+          ],
+        },
+        {
+          title: 'Make.com Automation', description: 'Automate business processes with Make.com scenarios.',
+          order: 2, estimatedMinutes: 240,
+          lessons: [
+            { title: 'Email to Google Sheets Logger', contentType: 'TEXT', duration: 60, order: 0, content: 'Never lose track of important emails again. Learn connecting Gmail to Make.com, extracting email metadata, and writing data to Google Sheets. Build a flow that captures new email details and creates a searchable CRM database automatically.' },
+            { title: 'Social Media Auto-Poster', contentType: 'TEXT', duration: 60, order: 1, content: 'Save hours on social media management. Learn scheduling scenarios in Make.com, reading structured content from Google Sheets, and posting to Facebook and Twitter simultaneously. Build a bot that publishes posts automatically on schedule.' },
+          ],
+        },
+      ],
+    },
+
+    // ═══ 5. Data Analysis with Excel ═══
+    {
+      slug: 'data-analysis-with-excel', title: 'Introduction to Data Analysis with Excel',
+      description: 'Learn essential data analysis skills using Microsoft Excel. Covers functions, data cleaning, pivot tables, dashboards, and data visualization.',
+      type: 'RECORDED_COURSE', status: 'PUBLISHED', price: 5000, duration: 'Self-paced', language: 'en',
+      thumbnailUrl: null, tags: ['excel', 'data-analysis', 'pivot-tables', 'dashboard', 'visualization'],
+      instructorEmail: 'umair@atomcamp.com',
+      modules: [
+        {
+          title: 'Intro to Data Analysis with Excel', description: 'Understand the basics and significance of data analysis in Excel.',
+          order: 0, estimatedMinutes: 45,
+          lessons: [
+            { title: 'Introduction and Understanding the Dataset', contentType: 'VIDEO', duration: 4, order: 0, content: 'Learn about the course structure, understand what data analysis means in the context of Excel, and get introduced to the dataset we will use throughout the course.' },
+          ],
+        },
+        {
+          title: 'Getting Started with Excel', description: 'Learn essential Excel functions, navigation, and basic techniques.',
+          order: 1, estimatedMinutes: 60,
+          lessons: [
+            { title: 'Excel Navigation and Basic Functions', contentType: 'VIDEO', duration: 7, order: 0, content: 'Master Excel navigation, learn sorting and filtering techniques, freezing panes, and essential formulas for data analysis.' },
+          ],
+        },
+        {
+          title: 'Data Cleaning', description: 'Clean and preprocess data for analysis — handling missing values, removing duplicates, and standardizing data.',
+          order: 2, estimatedMinutes: 60,
+          lessons: [
+            { title: 'Data Cleaning Techniques in Excel', contentType: 'VIDEO', duration: 15, order: 0, content: 'Learn practical data cleaning techniques: handling missing values, removing duplicates, standardizing data formats, and preparing messy data for analysis.' },
+          ],
+        },
+        {
+          title: 'Data Analysis Using Pivot Tables', description: 'Learn to summarize large datasets and uncover patterns using pivot tables.',
+          order: 3, estimatedMinutes: 60,
+          lessons: [
+            { title: 'Mastering Pivot Tables', contentType: 'VIDEO', duration: 21, order: 0, content: 'Pivot tables are Excel\'s most powerful feature for data summarization. Learn to create, customize, and analyze data using pivot tables to uncover patterns and insights.' },
+          ],
+        },
+        {
+          title: 'Dashboard Creation', description: 'Build interactive dashboards that communicate key insights to stakeholders.',
+          order: 4, estimatedMinutes: 60,
+          lessons: [
+            { title: 'Building Excel Dashboards', contentType: 'VIDEO', duration: 21, order: 0, content: 'Create professional, interactive dashboards in Excel. Learn dashboard design principles, connect multiple charts and tables, add slicers for interactivity, and present data-driven insights effectively.' },
+          ],
+        },
+      ],
+    },
+
+    // ═══ 6. Programming Basics with Python ═══
+    {
+      slug: 'programming-basics-with-python', title: 'Programming Basics with Python',
+      description: 'A beginner-friendly introduction to Python programming. Covers variables, data types, strings, lists, operators, conditionals, loops, functions, and error handling.',
+      type: 'RECORDED_COURSE', status: 'PUBLISHED', price: 5000, duration: 'Self-paced', language: 'en',
+      thumbnailUrl: null, tags: ['python', 'programming', 'beginner', 'coding'],
+      instructorEmail: 'berjees@atomcamp.com',
+      modules: [
+        {
+          title: 'Understanding Variables', description: 'Learn what variables are and how to use them in Python.',
+          order: 0, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Variables in Python', contentType: 'VIDEO', duration: 13, order: 0, content: 'Variables are containers for storing data in Python. Learn how to create, assign, and use variables effectively. Understand naming conventions, variable reassignment, and how Python manages memory for different variable types.' },
+          ],
+        },
+        {
+          title: 'Data Types and Type Conversion', description: 'Explore Python data types and how to convert between them.',
+          order: 1, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Python Data Types', contentType: 'VIDEO', duration: 10, order: 0, content: 'Python supports multiple data types including integers, floats, strings, booleans, and None. Learn to identify data types using type(), convert between types using int(), float(), str(), and understand implicit vs explicit type conversion.' },
+          ],
+        },
+        {
+          title: 'Strings', description: 'Master string manipulation in Python.',
+          order: 2, estimatedMinutes: 30,
+          lessons: [
+            { title: 'String Operations', contentType: 'VIDEO', duration: 10, order: 0, content: 'Strings are sequences of characters in Python. Learn string creation, indexing, slicing, concatenation, repetition, and built-in methods like upper(), lower(), split(), join(), replace(), and find(). Master f-strings for formatted output.' },
+          ],
+        },
+        {
+          title: 'Lists and List Functions', description: 'Work with Python lists — the most versatile data structure.',
+          order: 3, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Lists and List Methods', contentType: 'VIDEO', duration: 9, order: 0, content: 'Lists are ordered, mutable collections in Python. Learn to create, access, modify, and iterate over lists. Master list methods like append(), extend(), insert(), remove(), pop(), sort(), and reverse(). Understand list comprehension for concise code.' },
+          ],
+        },
+        {
+          title: 'Operators', description: 'Learn arithmetic, logical, and comparison operators in Python.',
+          order: 4, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Python Operators', contentType: 'VIDEO', duration: 11, order: 0, content: 'Operators perform operations on variables and values. Master arithmetic operators (+, -, *, /, //, %, **), comparison operators (==, !=, <, >, <=, >=), logical operators (and, or, not), and assignment operators. Understand operator precedence and associativity.' },
+          ],
+        },
+        {
+          title: 'Conditional Statements', description: 'Make decisions in your code using if/elif/else.',
+          order: 5, estimatedMinutes: 30,
+          lessons: [
+            { title: 'If/Elif/Else Statements', contentType: 'VIDEO', duration: 8, order: 0, content: 'Conditional statements let your code make decisions. Learn the if, elif, and else syntax, boolean expressions, nested conditionals, and the ternary operator. Practice building decision trees for real-world problem solving.' },
+          ],
+        },
+        {
+          title: 'Loops', description: 'Master for and while loops for iteration.',
+          order: 6, estimatedMinutes: 30,
+          lessons: [
+            { title: 'For and While Loops', contentType: 'VIDEO', duration: 7, order: 0, content: 'Loops enable repetitive tasks in Python. Master for loops with range(), iteration over sequences, while loops for condition-based repetition, and loop control with break and continue. Practice with real examples.' },
+          ],
+        },
+        {
+          title: 'Functions', description: 'Write reusable code with Python functions.',
+          order: 7, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Creating and Using Functions', contentType: 'VIDEO', duration: 6, order: 0, content: 'Functions are reusable blocks of code. Learn to define functions with def, pass parameters and arguments, return values, use default and keyword arguments, understand variable scope, and write lambda functions for simple operations.' },
+          ],
+        },
+        {
+          title: 'Error Handling', description: 'Handle errors gracefully in Python programs.',
+          order: 8, estimatedMinutes: 30,
+          lessons: [
+            { title: 'Exception Handling', contentType: 'VIDEO', duration: 6, order: 0, content: 'Errors happen — handle them gracefully. Learn try/except blocks, handling specific exceptions, the else and finally clauses, raising exceptions, and creating custom exception classes. Write robust code that fails gracefully with informative error messages.' },
+          ],
+        },
+      ],
+    },
+  ];
+
+  // ─── Seed Data ──────────────────────────────────────────────────────────
+  let totalCourses = 0;
+  let totalModules = 0;
+  let totalLessons = 0;
+
+  for (const course of courses) {
+    const instructor = instructors.find(i => i.email === course.instructorEmail)!;
+    const createdCourse = await prisma.course.upsert({
+      where: { slug: course.slug },
+      create: {
+        title: course.title,
+        slug: course.slug,
+        description: course.description,
+        type: course.type,
+        status: course.status,
+        price: course.price,
+        duration: course.duration,
+        language: course.language,
+        thumbnailUrl: course.thumbnailUrl,
+        tags: course.tags,
+        instructorId: instructor.id,
+        createdAt: now,
+        updatedAt: now,
+      },
+      update: {
+        title: course.title,
+        description: course.description,
+        price: course.price,
+        tags: course.tags,
+        updatedAt: now,
+      },
+    });
+    totalCourses++;
+
+    for (const mod of course.modules) {
+      const createdModule = await prisma.module.create({
+        data: {
+          courseId: createdCourse.id,
+          title: mod.title,
+          description: mod.description,
+          order: mod.order,
+          estimatedMinutes: mod.estimatedMinutes,
+        },
+      });
+      totalModules++;
+
+      for (const lesson of mod.lessons) {
+        await prisma.lesson.create({
+          data: {
+            moduleId: createdModule.id,
+            title: lesson.title,
+            contentType: lesson.contentType,
+            content: lesson.content,
+            duration: lesson.duration,
+            order: lesson.order,
+          },
+        });
+        totalLessons++;
+      }
+    }
+  }
+
+  console.log(`✅ Created ${totalCourses} courses`);
+  console.log(`✅ Created ${totalModules} modules`);
+  console.log(`✅ Created ${totalLessons} lessons`);
+  console.log('\n🎉 Seed completed successfully!');
+}
+
+main()
+  .catch((e) => {
+    console.error('❌ Seed failed:', e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

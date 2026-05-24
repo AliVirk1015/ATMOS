@@ -1,0 +1,301 @@
+# Smart Adaptive LMS for atomcamp
+
+Build an AI-powered Learning Management System that personalizes the learning journey for each student, gives instructors actionable intelligence, and ties together goals, progress, feedback, and outcomes.
+
+## Architecture Overview
+
+```mermaid
+graph TB
+    subgraph "Frontend — Next.js 16"
+        LP[Landing Page]
+        AUTH[Auth - better-auth]
+        SD[Student Dashboard]
+        ID[Instructor Dashboard]
+        AD[Admin Dashboard]
+        CP[Course Player]
+        OB[Onboarding Quiz]
+    end
+    subgraph "Backend — FastAPI"
+        AR[API Routes]
+        AI[AI Services]
+        VDB[Vector DB - Qdrant]
+    end
+    subgraph "Database"
+        PG[PostgreSQL - Neon]
+    end
+    LP --> AUTH --> SD & ID & AD
+    SD --> CP & OB
+    SD & ID & AD --> AR
+    AR --> AI --> VDB
+    AR --> PG
+```
+
+**Existing stack we keep:** Next.js 16 + Tailwind + Shadcn + better-auth + Prisma (Neon PostgreSQL) + FastAPI + RAG pipeline.
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **Role system**: The plan uses 3 roles — `STUDENT`, `INSTRUCTOR`, `ADMIN`. Students self-onboard; Instructors are assigned by admin. Confirm this is acceptable.
+
+> [!IMPORTANT]
+> **AI Provider**: The plan uses **Google Gemini** (free tier available) for all LLM calls. Confirm or specify if you prefer OpenAI/Anthropic.
+
+> [!WARNING]
+> **Vector DB**: Plan uses **Qdrant** (free local docker or Qdrant Cloud free tier) for course content RAG. Confirm or specify alternative.
+
+## Open Questions
+
+1. Should courses mirror atomcamp's real offerings (AI Bootcamp, Data Analytics, Automation, Agentic AI) or use sample data?
+2. Do you want real payment integration, or just enrollment flow?
+3. Should the instructor dashboard have real-time WebSocket updates for student progress?
+
+---
+
+## Proposed Changes
+
+### Component 1: Database Schema (Prisma)
+
+Extend the existing Prisma schema with LMS-specific models.
+
+#### [MODIFY] [schema.prisma](file:///c:/Users/DELL/Documents/Next%20js/AI-Hackathon/Hackathon-Template/frontend/prisma/schema.prisma)
+
+Add these models (existing User/Session/Account/Verification remain untouched):
+
+| Model | Purpose |
+|---|---|
+| `UserProfile` | Extends User with role, skill level, learning goals, onboarding data |
+| `Course` | atomcamp courses (AI Bootcamp, Data Analytics, etc.) |
+| `Module` | Course modules (e.g., "Week 1: Python Basics") |
+| `Lesson` | Individual lessons within a module |
+| `Enrollment` | Student ↔ Course enrollment with progress tracking |
+| `LessonProgress` | Per-lesson completion status, time spent, score |
+| `Quiz` | Quizzes attached to lessons/modules |
+| `QuizQuestion` | Individual quiz questions |
+| `QuizAttempt` | Student quiz attempts with answers and score |
+| `LearningPath` | AI-generated personalized learning path per student |
+| `LearningPathStep` | Individual steps in the learning path |
+| `Feedback` | Student feedback on lessons |
+| `InstructorInsight` | AI-generated insights for instructors |
+| `Notification` | In-app notifications |
+
+Key relationships:
+- `User 1:1 UserProfile` (role, preferences)
+- `Course 1:N Module 1:N Lesson`
+- `User N:M Course` via `Enrollment`
+- `User 1:N LearningPath` (AI-generated)
+
+---
+
+### Component 2: FastAPI Backend Routes
+
+All routes under `/api` prefix. Organized by domain.
+
+#### [NEW] `backend/app/routes/courses.py`
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/courses/` | List all courses (with filters) |
+| `GET` | `/courses/{id}` | Get course detail with modules & lessons |
+| `POST` | `/courses/` | Create course (instructor/admin) |
+| `PUT` | `/courses/{id}` | Update course |
+| `DELETE` | `/courses/{id}` | Delete course |
+| `POST` | `/courses/{id}/enroll` | Enroll student |
+| `GET` | `/courses/{id}/students` | List enrolled students (instructor) |
+
+#### [NEW] `backend/app/routes/lessons.py`
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/lessons/{id}` | Get lesson content |
+| `POST` | `/lessons/{id}/complete` | Mark lesson complete, log time spent |
+| `GET` | `/lessons/{id}/progress` | Get student's progress for lesson |
+
+#### [NEW] `backend/app/routes/quizzes.py`
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/quizzes/{lesson_id}` | Get quiz for a lesson |
+| `POST` | `/quizzes/{quiz_id}/submit` | Submit quiz attempt |
+| `GET` | `/quizzes/{quiz_id}/results` | Get quiz results |
+
+#### [NEW] `backend/app/routes/adaptive.py` — **Core AI Routes**
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/adaptive/onboard` | Process onboarding quiz → generate initial learning path |
+| `GET` | `/adaptive/learning-path/{user_id}` | Get personalized learning path |
+| `POST` | `/adaptive/recalibrate/{user_id}` | Re-generate path after quiz/progress changes |
+| `POST` | `/adaptive/explain` | AI explains a concept the student is struggling with |
+| `GET` | `/adaptive/recommendations/{user_id}` | Get AI content recommendations |
+
+#### [NEW] `backend/app/routes/analytics.py` — **Instructor Intelligence**
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/analytics/course/{course_id}` | Course-level analytics (completion rates, avg scores) |
+| `GET` | `/analytics/students/{course_id}` | Per-student breakdown for a course |
+| `GET` | `/analytics/struggling/{course_id}` | AI-identified struggling students |
+| `GET` | `/analytics/insights/{course_id}` | AI-generated actionable insights |
+| `GET` | `/analytics/admin/overview` | Platform-wide stats (admin) |
+
+#### [NEW] `backend/app/routes/profile.py`
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/profile/{user_id}` | Get user profile |
+| `PUT` | `/profile/{user_id}` | Update profile/preferences |
+| `GET` | `/profile/{user_id}/progress` | Get overall progress summary |
+
+#### [MODIFY] `backend/app/routes/query.py`
+Repurpose existing RAG query endpoint for **course content Q&A** — students can ask questions about course material and get AI answers grounded in lesson content.
+
+#### [MODIFY] `backend/app/routes/upload.py`
+Repurpose for **course content upload** — instructors upload PDFs/docs that get ingested into vector DB per course.
+
+#### [MODIFY] `backend/app/routes/ws.py`
+Extend WebSocket for **real-time notifications** (progress updates, AI insights ready).
+
+#### [MODIFY] `backend/app/routes/router.py`
+Register all new routers.
+
+---
+
+### Component 3: AI Services (FastAPI)
+
+#### [NEW] `backend/app/services/adaptive_engine.py`
+The core AI brain. Responsibilities:
+1. **Onboarding Analysis** — Process quiz answers → determine skill level, learning style, goals
+2. **Path Generation** — Create personalized learning path based on skill gaps
+3. **Recalibration** — Adjust path when student performance changes (quiz scores, time spent)
+4. **Struggle Detection** — Flag students falling behind based on completion rates, low quiz scores, long time-on-task
+
+#### [NEW] `backend/app/services/insight_generator.py`
+For instructors:
+1. Generate natural-language insights from student data ("5 students are struggling with Module 3")
+2. Suggest interventions ("Consider adding more examples for SQL JOINs")
+3. Weekly cohort summary reports
+
+#### [MODIFY] `backend/app/services/llm.py`
+Implement actual Gemini API calls (replace stub).
+
+#### [MODIFY] `backend/app/services/vector_db.py`
+Implement Qdrant client for real vector search (course content per-course namespace).
+
+#### [MODIFY] `backend/app/services/rag.py`
+Update RAG pipeline to be course-aware (search within specific course's content).
+
+#### [NEW] `backend/app/prompts/adaptive_prompts.py`
+Prompt templates for: onboarding analysis, path generation, recalibration, struggle detection, concept explanation, insight generation.
+
+#### [NEW] `backend/app/models/lms_schemas.py`
+Pydantic models for all new request/response types.
+
+---
+
+### Component 4: Next.js Frontend Pages
+
+#### [NEW] `/app/(dashboard)/layout.tsx`
+Dashboard shell with sidebar navigation (role-aware).
+
+#### [NEW] `/app/(dashboard)/dashboard/page.tsx` — **Student Dashboard**
+- Progress overview (courses, completion %)
+- Current learning path with next recommended lesson
+- Recent activity timeline
+- AI recommendations card
+
+#### [NEW] `/app/(dashboard)/onboarding/page.tsx` — **Onboarding Quiz**
+- Multi-step form: background, goals, experience level, preferred pace
+- Submits to `/adaptive/onboard` → redirects to dashboard with personalized path
+
+#### [NEW] `/app/(dashboard)/courses/page.tsx` — **Course Catalog**
+- Browse available courses (mirrors atomcamp: AI Bootcamp, Data Analytics, Automation, Agentic AI)
+- Enrollment CTA
+- Difficulty/duration filters
+
+#### [NEW] `/app/(dashboard)/courses/[courseId]/page.tsx` — **Course Detail**
+- Module list with progress indicators
+- Course description, instructor, duration
+- Enroll button
+
+#### [NEW] `/app/(dashboard)/courses/[courseId]/learn/[lessonId]/page.tsx` — **Lesson Player**
+- Lesson content (markdown/rich text)
+- Video embed placeholder
+- AI Q&A sidebar (RAG-powered)
+- Quiz component (inline)
+- Mark complete button
+
+#### [NEW] `/app/(dashboard)/learning-path/page.tsx` — **My Learning Path**
+- Visual timeline of AI-recommended steps
+- Progress indicators
+- Recalibrate button
+
+#### [NEW] `/app/(dashboard)/instructor/page.tsx` — **Instructor Dashboard**
+- Course management
+- Student progress table with struggling-student highlights
+- AI-generated insights panel
+- Analytics charts (completion rates, avg scores)
+
+#### [NEW] `/app/(dashboard)/instructor/course/[courseId]/page.tsx`
+- Detailed course analytics
+- Per-student drill-down
+- Content management (add/edit lessons)
+
+#### [NEW] `/app/(dashboard)/admin/page.tsx` — **Admin Dashboard**
+- Platform-wide stats
+- User management (assign instructor role)
+- Course creation
+
+---
+
+### Component 5: Middleware & Auth Updates
+
+#### [MODIFY] [proxy.ts](file:///c:/Users/DELL/Documents/Next%20js/AI-Hackathon/Hackathon-Template/frontend/proxy.ts)
+- Add `/dashboard`, `/onboarding`, `/courses`, `/learning-path`, `/instructor`, `/admin` to protected paths
+- Add role-based redirects (students can't access `/instructor`, non-admins can't access `/admin`)
+
+---
+
+## Implementation Phases
+
+### Phase 1: Foundation (Schema + Core API)
+1. Extend Prisma schema with all LMS models
+2. Set up Qdrant connection
+3. Implement course CRUD routes
+4. Implement lesson & quiz routes
+5. Seed database with atomcamp's 4 bootcamps + sample modules
+
+### Phase 2: Student Experience
+1. Onboarding quiz page
+2. Student dashboard
+3. Course catalog & detail pages
+4. Lesson player with quiz
+5. Learning path page
+
+### Phase 3: AI Engine
+1. Implement Gemini LLM service
+2. Adaptive engine (onboarding → path generation → recalibration)
+3. Course content RAG (Q&A sidebar)
+4. Struggle detection
+
+### Phase 4: Instructor & Admin
+1. Instructor dashboard with analytics
+2. AI insight generation
+3. Admin dashboard
+4. Role-based middleware
+
+### Phase 5: Polish
+1. Real-time notifications via WebSocket
+2. Animations & micro-interactions
+3. Responsive design pass
+4. Seed realistic demo data
+
+---
+
+## Verification Plan
+
+### Automated Tests
+- `pytest` for all FastAPI routes (happy path + auth)
+- Prisma migration validation (`npx prisma migrate dev`)
+- `pnpm build` for Next.js compilation check
+
+### Manual Verification
+- Walk through student flow: sign-up → onboarding → dashboard → enroll → lesson → quiz → see path update
+- Walk through instructor flow: view course analytics → see struggling students → read AI insights
+- Verify role-based access (student can't see instructor page)
+- Test AI adaptive path changes when quiz scores vary
