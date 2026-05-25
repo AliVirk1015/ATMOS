@@ -49,3 +49,15 @@ backend/.mypy_cache/
 
 # precomputed demo content cache
 backend/.content_cache/
+
+# Ignore all markdown files
+*.md
+
+# Keep important public markdown files
+!README.md
+!AGENTS.md
+
+# Ignore internal planning/docs folders
+.opencode/
+docs/
+
